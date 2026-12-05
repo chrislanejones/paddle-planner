@@ -65,6 +65,7 @@ There's no backend and no accounts. The browser talks straight to those services
 - All times are Eastern.
 - The NOAA chart service sometimes answers with an error page instead of a tile. The map retries failed tiles with a short backoff, so a blank square should fill in on its own.
 - The optional ArcGIS key is stored in your browser only. The only place it's sent is ArcGIS, to load its map tiles.
+- **Camden County, Georgia.** Launch points are on the water beside the named ramp, not surveyed ramp coordinates. I traced two more routes and dropped them: the upper North River and the Satilla at Burnt Fort. Neither is on the NOAA chart, so I couldn't confirm they stay on the water. There's no Cumberland Island route either. Getting there means an open crossing past the Kings Bay submarine channel.
 - **Not for navigation.** Check the marine forecast, wear a PFD, and tell someone your float plan.
 
 ## Under the hood
