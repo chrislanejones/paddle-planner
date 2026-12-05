@@ -54,3 +54,6 @@
   along the St. Marys River does not match to the pixel.
 - The NOAA chart WMS draws pixels square in degrees whatever box is asked for. A chart check must request an image
   whose width and height match the box in degrees, or the overlay drifts by up to a channel width.
+- Route current grid: the same colors could be drawn on the route line on the map for the selected hour. Not done.
+  The grid uses one station's flood and ebb direction for the whole route; real water turns with the channel, so a
+  per-piece direction from the channel itself would be more honest on tight bends.

@@ -62,6 +62,7 @@ a { text-underline-offset: .2em; }
 /* Phones and tablets: the map stays in view while the planner scrolls under it, so a change to the day, route or
    time shows on the map at once. Short landscape screens skip this: the map would leave no room for the planner. */
 @media (max-width: 61.99rem) and (min-height: 34rem) {
+  html { scroll-padding-top: clamp(14rem, 36dvh, 22rem); } /* a focused control never hides under the pinned map */
   .map-wrap { position: sticky; top: 0; z-index: 500; height: clamp(14rem, 36dvh, 22rem); box-shadow: 0 1px 0 var(--line); }
 }
 /* Notched phones: keep content clear of the notch, the rounded corners and the home bar. */
@@ -208,6 +209,19 @@ svg#chart { display: block; max-width: 100%; background: var(--card); border: 1p
 .c-now { stroke: var(--mute); stroke-dasharray: 1 3; }
 .c-cursor { stroke: var(--ink); stroke-width: 2; }
 .c-cursor-dot { fill: var(--ink); stroke: var(--card); stroke-width: 2; }
+
+/* route current heatmap: same marks and tokens as the chart above it */
+.heat { margin-top: var(--s-2); }
+.heat-svg { display: block; max-width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); touch-action: pan-y; cursor: ew-resize; }
+.h-ground { fill: var(--panel); }
+.h-help { fill: var(--out); } .h-fight { fill: var(--current); }
+.h-hatch { stroke: var(--ink); stroke-width: 1.2; opacity: .55; }
+.h-column { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.heat-read { margin: var(--s-2) 0 0; font-size: var(--t-sm); }
+.heat-when { font-weight: 700; }
+.heat-note { margin: var(--s-2) 0 0; font-size: var(--t-sm); color: var(--mute); }
+.sw-help { background: var(--out); }
+.sw-fight { background: repeating-linear-gradient(45deg, var(--current) 0 3px, var(--ink) 3px 4px); }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: var(--s-3) 0 0; padding: 0; list-style: none; font-size: var(--t-sm); color: var(--mute); }
 .sw { display: inline-block; width: 1.25rem; height: .5rem; margin-right: var(--s-2); vertical-align: middle; border-radius: var(--r-xs); }
