@@ -120,9 +120,14 @@ button:hover:not(:disabled), select:hover { border-color: var(--ink); }
   cursor: pointer; color: var(--mute); font-size: var(--t-sm); font-weight: 700;
   min-height: var(--tap); display: flex; align-items: center;
 }
-/* Two equal columns: Draw / Clear sit at 50% each and never move, and the drawing controls wrap as 2 x 2. */
+/* Two equal columns: Draw / Clear sit at 50% each and never move. While drawing, the Freehand toggle spans the top
+   row and the other four controls wrap as 2 x 2 under it. */
 .draw-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); margin: 0 0 var(--s-3); }
 .draw-bar button { width: 100%; min-width: 0; white-space: nowrap; }
+.draw-bar .wide { grid-column: 1 / -1; }
+.draw-bar button[aria-pressed='true'] { background: var(--select); color: var(--on-select); border-color: var(--select); font-weight: 700; }
+/* Freehand tracing owns one-finger drags, so the page must not scroll or select text under them. */
+#map.freehand { touch-action: none; user-select: none; cursor: crosshair; }
 
 /* ---------- status ---------- */
 .status {

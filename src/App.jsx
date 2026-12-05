@@ -8,7 +8,7 @@ import ChipGroup from './components/ChipGroup.jsx'
 import CountyPicker from './components/CountyPicker.jsx'
 import MapSettings from './components/MapSettings.jsx'
 import ThemeToggle from './components/ThemeToggle.jsx'
-import { ArrowCounterClockwise, Check, CheckCircle, Info, PencilSimple, TrashSimple, Warning, WarningOctagon, Waves, X } from './components/icons.js'
+import { ArrowCounterClockwise, Check, CheckCircle, Info, PencilSimple, Scribble, TrashSimple, Warning, WarningOctagon, Waves, X } from './components/icons.js'
 import { loadCurrentStations } from './lib/api.js'
 import { outlineOf, ringsBounds, sectionOf } from './lib/counties.js'
 import { GAUGES, PRESETS, TIDE_STATIONS } from './lib/routes.js'
@@ -45,7 +45,11 @@ export default function App() {
   const [drawing, setDrawing] = useState(false)
   const [cleared, setCleared] = useState(false) // true = no route on the map
   const [regionFocus, setRegionFocus] = useState({ key: 0, pts: [] }) // choosing a region moves the map to it
-  const [drawPoints, setDrawPoints] = useState([])
+  // Each tap is a stroke of one point; a freehand trace is one stroke of many. Undo takes back a whole stroke.
+  const [strokes, setStrokes] = useState([])
+  const drawPoints = useMemo(() => strokes.flat(), [strokes])
+  const [freehand, setFreehand] = useState(() => storage.get('pp_freehand') === true)
+  const toggleFreehand = () => { storage.set('pp_freehand', !freehand); setFreehand(!freehand) }
   const [pickedWindow, setPickedWindow] = useState(null) // null = first daylight window
   const [manualMinutes, setManualMinutes] = useState(null) // null = follow the selected window
   const [revision, setRevision] = useState(0)
@@ -146,7 +150,7 @@ export default function App() {
     enterScope({ kind: 'section', county: scope.county, section }, list, list.flatMap(r => r.pts), 13)
   }
   const chooseYours = () => { setScope({ kind: 'yours' }); chooseRoute('custom') }
-  const startDrawing = () => { setDrawPoints([]); setDrawing(true) }
+  const startDrawing = () => { setStrokes([]); setDrawing(true) }
   const finishDrawing = () => {
     if (drawPoints.length < 2) return
     const drawn = { id: 'custom', name: 'My route', pts: drawPoints }
@@ -176,7 +180,9 @@ export default function App() {
   // Status uses an icon plus a tinted field (never a colored side stripe), so state never relies on color alone.
   let status
   if (drawing) {
-    status = <div className="status info" role="status"><Info size={20} aria-hidden="true" /><p>Tap the map to place the launch, then each bend. The last tap is the turn.</p></div>
+    status = <div className="status info" role="status"><Info size={20} aria-hidden="true" /><p>{freehand
+      ? 'Drag along the water to trace your route, starting at the launch. Taps still add single points. Turn Freehand off to move the map.'
+      : 'Tap the map to place the launch, then each bend. The last tap is the turn.'}</p></div>
   } else if (!tidal) {
     status = <div className="status info" role="status"><Info size={20} aria-hidden="true" /><p>Not tidal water. Times below are daylight trips, picked with the wind in mind. Check the river level before you go.</p></div>
   } else if (forecast.status === 'loading' || forecast.status === 'idle') {
@@ -217,8 +223,8 @@ export default function App() {
         <ThemeToggle />
       </header>
       <div className="wrap">
-        <MapView route={route} visible={!cleared} focus={regionFocus} window={trip} drawing={drawing} drawPoints={drawPoints}
-          onDrawPoint={p => setDrawPoints(points => [...points, p])} stationMarker={stationMarker} arcgisKey={arcgisKey} />
+        <MapView route={route} visible={!cleared} focus={regionFocus} window={trip} drawing={drawing} freehand={freehand} drawPoints={drawPoints}
+          onDrawPoints={pts => setStrokes(list => [...list, pts])} stationMarker={stationMarker} arcgisKey={arcgisKey} />
         <section id="panel" aria-label="Trip planner">
           <ChipGroup label="Day" note={monthNote} value={dayIdx} className="days"
             options={days.slice(0, 7).map((d, i) => {
@@ -241,8 +247,9 @@ export default function App() {
           </div>
           {drawing && (
             <div className="draw-bar">
-              <button type="button" onClick={() => setDrawPoints(points => points.slice(0, -1))} disabled={!drawPoints.length}><ArrowCounterClockwise size={18} aria-hidden="true" />Undo point</button>
-              <button type="button" onClick={() => setDrawPoints([])} disabled={!drawPoints.length}><TrashSimple size={18} aria-hidden="true" />Clear route</button>
+              <button type="button" className="wide" aria-pressed={freehand} onClick={toggleFreehand}><Scribble size={18} aria-hidden="true" />Freehand {freehand ? 'on' : 'off'}</button>
+              <button type="button" onClick={() => setStrokes(list => list.slice(0, -1))} disabled={!strokes.length}><ArrowCounterClockwise size={18} aria-hidden="true" />Undo</button>
+              <button type="button" onClick={() => setStrokes([])} disabled={!strokes.length}><TrashSimple size={18} aria-hidden="true" />Clear route</button>
               <button type="button" className="primary" onClick={finishDrawing} disabled={drawPoints.length < 2}><Check size={18} aria-hidden="true" />Finish route</button>
               <button type="button" onClick={() => setDrawing(false)}><X size={18} aria-hidden="true" />Cancel</button>
             </div>

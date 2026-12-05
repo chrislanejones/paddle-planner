@@ -4,11 +4,17 @@ import { INLETS } from '../lib/routes.js'
 import { bearing, fmtClock, offsetLine } from '../lib/planner.js'
 import { storage } from '../lib/storage.js'
 import { MAX_TILE_RETRIES, createTileTracker } from '../lib/tileProgress.js'
+import { simplifyStroke } from '../lib/freehand.js'
 
 const STATIC = 'https://static-map-tiles-api.arcgis.com/arcgis/rest/services/static-basemap-tiles-service/v1'
 const ESRI_ATTRIBUTION = 'Powered by <a href="https://www.esri.com">Esri</a> | Esri, TomTom, Garmin, FAO, NOAA, USGS'
 const NOAA_CHART = 'https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer'
 export const DEFAULT_BASEMAP = 'NOAA Nautical Chart'
+const DRAW_INK = '#0b2233'
+// A drag shorter than this is a tap. The tolerance is how far (in screen pixels) thinning may move a traced line.
+const MIN_STROKE_PX = 10
+const STROKE_TOLERANCE_PX = 4
+const roundLatLng = ll => [+ll.lat.toFixed(5), +ll.lng.toFixed(5)]
 
 // The map is always light (a chart), so these stay fixed across themes and read on every base layer
 // thanks to the white casing. They mirror --out, --back, --slack and --hazard in tokens.css.
@@ -59,17 +65,18 @@ function buildBasemaps(key) {
 
 // Imperative Leaflet wrapped in effects. Each effect owns one layer group so
 // a change in one prop never rebuilds the rest of the map.
-export default function MapView({ route, visible = true, focus, window: trip, drawing, drawPoints, onDrawPoint, stationMarker, arcgisKey }) {
+export default function MapView({ route, visible = true, focus, window: trip, drawing, freehand, drawPoints, onDrawPoints, stationMarker, arcgisKey }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const layersRef = useRef({})
   const handledFocusRef = useRef(0)
-  const onDrawPointRef = useRef(onDrawPoint)
+  const onDrawPointsRef = useRef(onDrawPoints)
   const drawingRef = useRef(drawing)
+  const skipClickRef = useRef(false)
   const tracker = useRef(createTileTracker()).current
   const [load, setLoad] = useState({ total: 0, done: 0, pending: 0, retrying: 0, failed: 0 })
   const [slow, setSlow] = useState(false)
-  useEffect(() => { onDrawPointRef.current = onDrawPoint; drawingRef.current = drawing })
+  useEffect(() => { onDrawPointsRef.current = onDrawPoints; drawingRef.current = drawing })
 
   useEffect(() => {
     const map = L.map(containerRef.current).setView([29.85, -81.28], 11)
@@ -88,7 +95,9 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
         .addTo(layersRef.current.hazard)
     })
     map.on('click', e => {
-      if (drawingRef.current) onDrawPointRef.current([+e.latlng.lat.toFixed(5), +e.latlng.lng.toFixed(5)])
+      // A mouse fires a click at the end of a freehand stroke too; that one is not a tap.
+      if (skipClickRef.current) { skipClickRef.current = false; return }
+      if (drawingRef.current) onDrawPointsRef.current([roundLatLng(e.latlng)])
     })
     map.on('baselayerchange', e => {
       storage.set('pp_basemap', e.name)
@@ -195,9 +204,70 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
     const layer = layersRef.current.draw
     layer.clearLayers()
     if (!drawing) return
-    if (drawPoints.length) L.polyline(drawPoints, { color: '#0b2233', weight: 3, dashArray: '4 6' }).addTo(layer)
-    drawPoints.forEach((p, i) => L.circleMarker(p, { radius: 6, color: '#ffffff', weight: 2, fillColor: i ? '#0b2233' : ROUTE.out, fillOpacity: 1 }).addTo(layer))
+    if (drawPoints.length) L.polyline(drawPoints, { color: DRAW_INK, weight: 3, dashArray: '4 6' }).addTo(layer)
+    // A traced creek can leave dozens of points, so the bends between launch and the last point get small dots.
+    const last = drawPoints.length - 1
+    drawPoints.forEach((p, i) => L.circleMarker(p, {
+      radius: i && i !== last ? 3 : 6, color: '#ffffff', weight: i && i !== last ? 1 : 2, fillColor: i ? DRAW_INK : ROUTE.out, fillOpacity: 1,
+    }).addTo(layer))
   }, [drawing, drawPoints])
+
+  // Freehand: a one-finger drag (or mouse drag) traces the route instead of panning. The trace shows live, then is
+  // thinned to the points that matter and added as one stroke. A tap still adds a single point through the click
+  // handler, and a second finger cancels the trace so pinch zoom keeps working.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!drawing || !freehand) return undefined
+    const box = map.getContainer()
+    map.dragging.disable()
+    box.classList.add('freehand')
+    let stroke = null
+    const pointAt = e => {
+      const pt = map.mouseEventToContainerPoint(e)
+      return { xy: [pt.x, pt.y], ll: map.containerPointToLatLng(pt) }
+    }
+    const cancel = () => { if (stroke) { stroke.line.remove(); stroke = null } }
+    const down = e => {
+      if (stroke) { cancel(); return }
+      if (e.button !== 0 || e.target.closest('.leaflet-control')) return
+      try { box.setPointerCapture(e.pointerId) } catch { /* not a live pointer */ } // keep tracing past the map's edge
+      const first = pointAt(e)
+      stroke = { id: e.pointerId, pts: [first], moved: 0, line: L.polyline([first.ll], { color: DRAW_INK, weight: 3 }).addTo(layersRef.current.draw) }
+    }
+    const move = e => {
+      if (!stroke || e.pointerId !== stroke.id) return
+      const p = pointAt(e)
+      const [lx, ly] = stroke.pts.at(-1).xy
+      const step = Math.hypot(p.xy[0] - lx, p.xy[1] - ly)
+      if (step < 3) return
+      stroke.moved += step
+      stroke.pts.push(p)
+      stroke.line.addLatLng(p.ll)
+    }
+    const up = e => {
+      if (!stroke || e.pointerId !== stroke.id) return
+      const { pts, moved } = stroke
+      cancel()
+      if (moved < MIN_STROKE_PX) return // a tap: the click handler adds it
+      const kept = simplifyStroke(pts.map(p => p.xy), STROKE_TOLERANCE_PX).map(i => roundLatLng(pts[i].ll))
+      onDrawPointsRef.current(kept)
+      skipClickRef.current = true
+      setTimeout(() => { skipClickRef.current = false }, 0)
+    }
+    box.addEventListener('pointerdown', down)
+    box.addEventListener('pointermove', move)
+    box.addEventListener('pointerup', up)
+    box.addEventListener('pointercancel', cancel)
+    return () => {
+      cancel()
+      box.removeEventListener('pointerdown', down)
+      box.removeEventListener('pointermove', move)
+      box.removeEventListener('pointerup', up)
+      box.removeEventListener('pointercancel', cancel)
+      box.classList.remove('freehand')
+      map.dragging.enable()
+    }
+  }, [drawing, freehand])
 
   useEffect(() => {
     const layer = layersRef.current.station

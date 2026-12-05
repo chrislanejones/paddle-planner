@@ -12,6 +12,7 @@ export { ArrowCounterClockwise } from '@phosphor-icons/react/dist/csr/ArrowCount
 export { Check } from '@phosphor-icons/react/dist/csr/Check'
 export { X } from '@phosphor-icons/react/dist/csr/X'
 export { PencilSimple } from '@phosphor-icons/react/dist/csr/PencilSimple'
+export { Scribble } from '@phosphor-icons/react/dist/csr/Scribble'
 export { Wind } from '@phosphor-icons/react/dist/csr/Wind'
 export { Gauge } from '@phosphor-icons/react/dist/csr/Gauge'
 export { ArrowUpRight } from '@phosphor-icons/react/dist/csr/ArrowUpRight'
