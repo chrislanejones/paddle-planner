@@ -16,14 +16,15 @@ export function useForecast(tideStation, station, days, revision) {
   return result
 }
 
+// data is the hourly periods; at is when they were retrieved; fromCache marks a saved copy used without a connection.
 export function useWind(mid, revision) {
-  const [result, setResult] = useState({ status: 'loading', data: [] })
+  const [result, setResult] = useState({ status: 'loading', data: [], at: null, fromCache: false })
   useEffect(() => {
     const controller = new AbortController()
-    setResult({ status: 'loading', data: [] })
+    setResult({ status: 'loading', data: [], at: null, fromCache: false })
     loadWind(mid, controller.signal, revision > 0)
-      .then(data => { if (!controller.signal.aborted) setResult({ status: 'ready', data }) })
-      .catch(() => { if (!controller.signal.aborted) setResult({ status: 'error', data: [] }) })
+      .then(({ wind, at, fromCache }) => { if (!controller.signal.aborted) setResult({ status: 'ready', data: wind, at, fromCache }) })
+      .catch(() => { if (!controller.signal.aborted) setResult({ status: 'error', data: [], at: null, fromCache: false }) })
     return () => controller.abort()
   }, [mid, revision])
   return result

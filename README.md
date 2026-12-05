@@ -20,6 +20,9 @@ Mirrors: [GitHub](https://github.com/chrislanejones/paddle-planner) and [Codeber
 - **Rivers that ignore the tide.** Blackwater creeks, the Ocklawaha side of the St. Johns and the upper river don't follow the tide, so there's no slack water to plan around. Those routes show daylight trips with the wind for each one, skip the tide chart, and say which way the out leg runs against the river's flow. They don't know how much water is in the creek. Check that before you go.
 - **The last hour, measured.** A live NOAA gauge reading: the water level, whether it's rising or falling and by how much over the last hour, and how it compares with the prediction. It uses the nearest gauge that's close enough to mean something, and says how far away it is. There's no live gauge near St. Augustine or Palm Coast, so those routes borrow Mayport or show nothing.
 - **Daylight and wind per window.** Windows that start or end in the dark say so.
+- **A phone app at the ramp (v0.2.0, Mobile Field Edition).** On a phone the planner splits into four tabs: Plan, Map, Tides and More. Switching tabs keeps your route, day and trip. Plan shows the selected window big enough to read in glare. Change route opens a full-screen picker with search across all 42 routes, tidal or freshwater and county filters, favorites (the star), recently viewed routes and the county map if you want it. The Map tab gives the chart the whole screen, with Fit route, My location (with an accuracy ring, a reference, not navigation), Follow, Stop and a bigger layer switcher.
+- **On the Water.** Start trip opens a dashboard with a live countdown to the turn and to the planned return, the predicted current, the forecast wind, sunset and daylight left, and the nearest gauge's measured level, labeled apart from the predictions. It can keep the screen on (your choice). It survives a refresh or a closed tab and keeps working without signal, because the predictions it needs are saved when you start.
+- **Weak signal.** After one visit the app itself is saved on the phone and opens with no reception. The last NOAA predictions and NWS wind forecast are kept in your browser with the time they were retrieved and their station ids. Without a connection the planner uses them and says how old they are. It never makes up a forecast. Map tiles are not saved, so the chart can go blank offline; the route and your position still draw. Save trip summary shares, copies or downloads a plain-text plan for a float plan.
 - **Light and dark themes.** It follows your system, or you can pick one. Contrast is checked by a test, because glare at a boat ramp is real.
 
 ## Run it
@@ -40,6 +43,8 @@ Then open the address Vite prints. Other scripts:
 | `pnpm preview` | Serve the production build |
 | `pnpm lint` | ESLint |
 | `pnpm test` | Unit tests (`node --test`) |
+
+The service worker (`public/sw.js`) only runs in a production build (`pnpm build` then `pnpm preview`). The build writes its file list into `dist/sw.js` (see `vite.config.js`).
 
 ## Where the data comes from
 
@@ -76,7 +81,10 @@ React 19, Vite, Leaflet, plain CSS with design tokens, Phosphor icons, and self-
 - `src/lib/api.js` fetches and caches the NOAA and NWS data.
 - `src/lib/routes.js` holds the tidal preset routes, tide stations and inlet positions. `routesMore.js` has the river routes.
 - `src/lib/counties.js` has the county sections and the dots that divide each county. `countySvg.js` and `countyShapes.js` are the outlines.
-- `src/components/` has the map, chart, windows list and readout.
+- `src/lib/tripState.js` decides what a saved plan or running trip means after a reload, and does the countdown, daylight and summary math. `routeSearch.js` is the route picker's search and filters.
+- `src/components/` has the map, chart, windows list and readout, and the phone pieces: `MobileNav`, `MobileRoutePicker`, `TripSummary`, `ActiveTrip` and `OfflineStatus`.
+- `src/hooks/` has the ticking clock, geolocation, the screen wake lock, online status and the forecast loaders.
+- `src/mobile.css` is the phone layout. `public/sw.js` caches the app shell.
 - `src/tokens.css` is the design system. `DESIGN.md` explains it and `PRODUCT.md` says who it's for.
 - `paddle-planner.html` is the original single-file version, kept as a reference.
 

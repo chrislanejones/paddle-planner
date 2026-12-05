@@ -4,7 +4,8 @@ import { ArrowDownLeft, ArrowUpRight, Equals } from './icons.js'
 
 const TEN_MINUTES = 600_000
 
-export default function Readout({ time, route, events, tides, wind, windStatus, approx, max, minutes, onMinutes }) {
+// tidal: false shows only the wind, for rivers the tide does not drive.
+export default function Readout({ time, route, events, tides, wind, windStatus, approx, max, minutes, onMinutes, tidal = true }) {
   const v = valueAt(events, time)
   const height = valueAt(tides, time)
   const before = valueAt(tides, time - TEN_MINUTES)
@@ -41,11 +42,11 @@ export default function Readout({ time, route, events, tides, wind, windStatus, 
     <div className="readout">
       <div className="ro-time"><span className="ro-day">{fmtDay(time)}</span><Clock time={time} /></div>
       <dl className="ro-grid">
-        <dt>Current</dt><dd>{current}</dd>
-        <dt>Tide</dt><dd>{tide}</dd>
+        {tidal && <><dt>Current</dt><dd>{current}</dd>
+        <dt>Tide</dt><dd>{tide}</dd></>}
         <dt>Wind</dt><dd>{windText}</dd>
       </dl>
-      {leg && <div className={`ro-leg ro-${leg.kind}`}><leg.Icon size={18} aria-hidden="true" />{leg.text}</div>}
+      {tidal && leg && <div className={`ro-leg ro-${leg.kind}`}><leg.Icon size={18} aria-hidden="true" />{leg.text}</div>}
       <input type="range" min="0" max={max} step="10" value={minutes} aria-label="Time of day"
         aria-valuetext={`${fmtDay(time)}, ${fmtClock(time)}`}
         onChange={e => onMinutes(+e.target.value)} />

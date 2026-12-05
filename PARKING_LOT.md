@@ -54,3 +54,16 @@
   along the St. Marys River does not match to the pixel.
 - The NOAA chart WMS draws pixels square in degrees whatever box is asked for. A chart check must request an image
   whose width and height match the box in degrees, or the overlay drifts by up to a channel width.
+
+## After v0.2.0 (Mobile Field Edition)
+
+- Map tiles are not cached for offline use. A small "save this area" for the selected route's tiles at two or three zooms
+  would cover a no-signal launch; the NOAA WMS terms and storage quota need checking first.
+- Favorites and recently viewed are phone-only in the UI (the desktop picker does not show them yet).
+- Save trip summary is plain text. A shareable image of the trip card would read better in a group chat.
+- The bundle grew by about 25 kB gzipped, mostly Phosphor icons that ship every weight. Importing single-weight SVGs would
+  win most of it back.
+- On the Water uses the predictions saved at Start trip. If the trip runs long after a forecast refresh, it does not
+  pick up the newer copy; restart the trip to refresh it.
+- Android's back button leaves the app from the route picker or On the Water instead of closing them. A history entry
+  per sheet would fix it; it was left out because React StrictMode's double effects made it unreliable in development.

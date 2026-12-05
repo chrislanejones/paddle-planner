@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { savedRoute, storage } from './storage.js'
+import { favoriteIds, pushRecent, recentIds, savedRoute, storage, toggleFavorite } from './storage.js'
 
 function fakeStorage(initial = {}) {
   const data = { ...initial }
@@ -37,4 +37,22 @@ test('savedRoute rejects short, malformed, and out-of-range routes', () => {
   }
   fakeStorage()
   assert.equal(savedRoute(), null)
+})
+
+test('favorites toggle on and off and ignore junk', () => {
+  fakeStorage({ pp_favorites: JSON.stringify(['a', 5, null]) })
+  assert.deepEqual(favoriteIds(), ['a'])
+  assert.deepEqual(toggleFavorite('b'), ['a', 'b'])
+  assert.deepEqual(toggleFavorite('a'), ['b'])
+  assert.deepEqual(favoriteIds(), ['b'])
+  fakeStorage({ pp_favorites: '{"not":"a list"}' })
+  assert.deepEqual(favoriteIds(), [])
+})
+
+test('recent routes put the newest first, without repeats, capped', () => {
+  fakeStorage()
+  for (const id of ['a', 'b', 'c', 'a']) pushRecent(id, 3)
+  assert.deepEqual(recentIds(), ['a', 'c', 'b'])
+  pushRecent('d', 3)
+  assert.deepEqual(recentIds(), ['d', 'a', 'c'])
 })

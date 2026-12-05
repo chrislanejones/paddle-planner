@@ -80,7 +80,7 @@ export default function Chart({ day, nextDay, sun, events, tides, approx, window
         {now >= day && now < nextDay && (
           <g aria-hidden="true">
             <line className="c-now" x1={x(now)} x2={x(now)} y1="0" y2={PLOT_BOTTOM} />
-            <text className="c-label" x={x(now) + 3} y="32">now</text>
+            <text className="c-label" x={x(now) > W - 32 ? x(now) - 3 : x(now) + 3} y="32" textAnchor={x(now) > W - 32 ? 'end' : 'start'}>now</text>
           </g>
         )}
         <line className="c-cursor" x1={cursorX} x2={cursorX} y1="0" y2={PLOT_BOTTOM + 6} />

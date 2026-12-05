@@ -1,12 +1,14 @@
 import { darkEnds } from '../lib/planner.js'
 import Clock from './Clock.jsx'
-import { Moon, Sun, Wind } from './icons.js'
+import { Clock as ClockIcon, Moon, Sun, Warning, Wind } from './icons.js'
 
 const TICKS = [[0, '12a'], [6, '6a'], [12, '12p'], [18, '6p']]
+// Display only: at this speed the card flags the wind. The trip scoring in planner.js is unchanged.
+export const WINDY_MPH = 15
 
 // The slack band: the trip on a 24 hour strip with daylight behind it. Out leg and return leg
 // meet at the turn, marked in amber. The same unit is drawn on the chart and on the map.
-function SlackBand({ trip, day, nextDay, sun }) {
+export function SlackBand({ trip, day, nextDay, sun }) {
   const x = t => Math.max(0, Math.min(100, (t - day) / (nextDay - day) * 100))
   return (
     <div className="band-wrap" aria-hidden="true">
@@ -28,12 +30,43 @@ function SlackBand({ trip, day, nextDay, sun }) {
 function darkNote(trip, sun) {
   const dark = darkEnds(trip, sun)
   if (dark.launch && dark.back) return 'Dark the whole trip'
-  if (dark.launch) return 'Dark at launch'
-  if (dark.back) return 'Dark at return'
+  if (dark.launch) return 'Starts before sunrise'
+  if (dark.back) return 'Ends after sunset'
   return null
 }
 
-export default function Windows({ windows, selected, day, nextDay, sun, duration, approx, loading, tidal = true, onSelect }) {
+// Wind has three states that must never look alike: a forecast speed, a forecast of calm, and no forecast at all.
+function windChip(trip, windStatus) {
+  if (!trip.wind) {
+    if (windStatus === 'loading') return { text: 'Wind loading', warn: false }
+    return { text: 'No wind forecast', warn: false, missing: true }
+  }
+  if (trip.wind.mph === 0) return { text: 'Calm (forecast)', warn: false }
+  return { text: `Wind to ${trip.wind.mph} mph ${trip.wind.dir}`, warn: trip.wind.mph >= WINDY_MPH }
+}
+
+// The daylight, slack and wind flags for one window. Each pairs an icon with words, so none relies on color.
+export function TripChips({ trip, sun, tidal, approx, windStatus, slack = true, now }) {
+  const dark = darkNote(trip, sun)
+  const wind = windChip(trip, windStatus)
+  return (
+    <span className="chips">
+      {now > trip.back && <span className="chip chip-missing"><ClockIcon size={14} aria-hidden="true" />Ended</span>}
+      <span className={`chip${dark ? ' chip-dark' : ''}`}>
+        {dark ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+        {dark ?? 'Daylight'}
+      </span>
+      {tidal && slack && (approx
+        ? <span className="chip chip-dark"><Warning size={14} aria-hidden="true" />Slack estimated</span>
+        : <span className="chip">Peak {trip.peak.toFixed(1)} kn</span>)}
+      <span className={`chip${wind.warn ? ' chip-dark' : ''}${wind.missing ? ' chip-missing' : ''}`}>
+        {wind.warn ? <Warning size={14} aria-hidden="true" /> : <Wind size={14} aria-hidden="true" />}{wind.text}
+      </span>
+    </span>
+  )
+}
+
+export default function Windows({ windows, selected, day, nextDay, sun, duration, approx, loading, tidal = true, windStatus, now, onSelect }) {
   if (loading) {
     return (
       <div className="win-list" aria-hidden="true">
@@ -46,30 +79,20 @@ export default function Windows({ windows, selected, day, nextDay, sun, duration
   }
   return (
     <div className="win-list">
-      {windows.map((w, i) => {
-        const dark = darkNote(w, sun)
-        return (
-          <button type="button" key={w.turn} className={`win${i === selected ? ' sel' : ''}`}
-            aria-pressed={i === selected} onClick={() => onSelect(i)}>
-            <span className="win-head">
-              <span className="win-range">
-                <Clock time={w.launch} day={day} /><span className="sr"> to </span><span className="win-dash" aria-hidden="true">to</span><Clock time={w.back} day={day} />
-              </span>
-              <span className="win-len">{duration} hr</span>
+      {windows.map((w, i) => (
+        <button type="button" key={w.turn} className={`win${i === selected ? ' sel' : ''}`}
+          aria-pressed={i === selected} onClick={() => onSelect(i)}>
+          <span className="win-head">
+            <span className="win-range">
+              <Clock time={w.launch} day={day} /><span className="sr"> to </span><span className="win-dash" aria-hidden="true">to</span><Clock time={w.back} day={day} />
             </span>
-            <SlackBand trip={w} day={day} nextDay={nextDay} sun={sun} />
-            <span className="win-turn">Turn <b><Clock time={w.turn} day={day} /></b> {tidal ? 'at slack' : 'at the halfway point'}</span>
-            <span className="chips">
-              <span className={`chip ${dark ? 'chip-dark' : ''}`}>
-                {dark ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
-                {dark ?? 'Daylight'}
-              </span>
-              {tidal && <span className="chip">{approx ? 'Strength: estimate' : `Peak ${w.peak.toFixed(1)} kn`}</span>}
-              {w.wind && <span className="chip"><Wind size={14} aria-hidden="true" />Wind to {w.wind.mph} mph {w.wind.dir}</span>}
-            </span>
-          </button>
-        )
-      })}
+            <span className="win-len">{duration} hr</span>
+          </span>
+          <SlackBand trip={w} day={day} nextDay={nextDay} sun={sun} />
+          <span className="win-turn">Turn <b><Clock time={w.turn} day={day} /></b> {tidal ? (approx ? 'at estimated slack' : 'at slack') : 'at the halfway point'}</span>
+          <TripChips trip={w} sun={sun} tidal={tidal} approx={approx} windStatus={windStatus} now={now} />
+        </button>
+      ))}
     </div>
   )
 }
