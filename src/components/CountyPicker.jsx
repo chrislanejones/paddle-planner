@@ -43,7 +43,7 @@ function cutHalfPlane(poly, nx, ny, limit) { // keeps the side where nx*x + ny*y
   return out
 }
 function sectionCells(county) {
-  const [x0, y1] = km(-83, 29), [x1, y0] = km(-80.5, 31.2)
+  const [x0, y1] = km(-83, 29), [x1, y0] = km(-80.5, 31.5)
   const sites = county.sections.map(s => km(s.lng, s.lat))
   return sites.map((site, i) => {
     let poly = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]

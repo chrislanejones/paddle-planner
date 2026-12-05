@@ -10,11 +10,11 @@ test('preset route ids are unique and every route has a name', () => {
   PRESETS.forEach(r => assert.ok(r.name.length > 10, `${r.id} needs a descriptive name`))
 })
 
-test('preset routes are well-formed and sit inside the seven First Coast counties', () => {
+test('preset routes are well-formed and sit inside the First Coast counties', () => {
   PRESETS.forEach(r => {
     assert.ok(r.pts.length >= 2, `${r.id} needs at least two points`)
     r.pts.forEach(([lat, lng]) => {
-      assert.ok(lat > 29.3 && lat < 30.85 && lng > -82.5 && lng < -81.0, `${r.id} has a point outside the area: ${lat},${lng}`)
+      assert.ok(lat > 29.3 && lat < 31.2 && lng > -82.5 && lng < -81.0, `${r.id} has a point outside the area: ${lat},${lng}`)
     })
     r.pts.slice(1).forEach((p, i) => {
       const gap = km(point(r.pts[i]), point(p))
