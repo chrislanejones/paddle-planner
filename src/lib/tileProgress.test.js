@@ -56,3 +56,13 @@ test('unloading a failed tile clears the warning', () => {
   t.unload(a)
   assert.equal(t.summary().failed, 0)
 })
+
+test('a tile dropped mid-load (Leaflet tileabort) stops counting as pending', () => {
+  const t = createTileTracker()
+  const [a, b] = [tile(), tile()]
+  t.start(a)
+  t.start(b)
+  t.done(b)
+  t.unload(a)
+  assert.equal(t.summary().pending, 0)
+})

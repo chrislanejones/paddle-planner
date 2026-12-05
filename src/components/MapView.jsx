@@ -113,6 +113,9 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
       layer.on('tileload', e => { tracker.done(e.tile); sync() })
       layer.on('tileerror', e => { tracker.error(e.tile); sync() })
       layer.on('tileunload', e => { tracker.unload(e.tile); sync() })
+      // A zoom that starts before the old zoom's tiles finish makes Leaflet drop them with 'tileabort', not
+      // 'tileunload'. Without this they stay "loading" forever and the bar sticks at, say, 6 of 13.
+      layer.on('tileabort', e => { tracker.unload(e.tile); sync() })
     }
     Object.values(bases).forEach(watch)
     const saved = storage.get('pp_basemap')
