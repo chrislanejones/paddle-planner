@@ -83,7 +83,8 @@ function useTween(target) {
 const keyActivate = fn => e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } }
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export default function CountyPicker({ scope, countyCount, sectionCount, bestCount, hasYours, onBest, onCounty, onSection, onYours }) {
+// showList: false leaves out the county links under the map, for the phone route picker, which has its own filters.
+export default function CountyPicker({ scope, countyCount, sectionCount, bestCount, hasYours, onBest, onCounty, onSection, onYours, showList = true }) {
   // Back goes up one level: from a section to its county, from a county to the whole map.
   const goBack = scope.kind === 'section' ? () => onCounty(scope.county) : onBest
   const backLabel = scope.kind === 'section' ? `${scope.county} County` : 'All counties'
@@ -156,7 +157,7 @@ export default function CountyPicker({ scope, countyCount, sectionCount, bestCou
           )}
         </div>
 
-        <nav className="geo-list" aria-label="Counties">
+        {showList && <nav className="geo-list" aria-label="Counties">
           <h3 className="geo-title">Counties</h3>
           <ul>
             <li>
@@ -183,7 +184,7 @@ export default function CountyPicker({ scope, countyCount, sectionCount, bestCou
               </li>
             )}
           </ul>
-        </nav>
+        </nav>}
       </div>
 
       {county && (

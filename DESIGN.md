@@ -111,7 +111,7 @@ One family: Archivo (variable, weight and width axes), self-hosted. A sturdy gro
 
 ## Layout
 
-Desktop: map fills the left, a 27.5rem panel on the right that scrolls on its own. Phone: the map sits on top at 38vh (16 to 24rem) and the panel flows below it. Responsive behavior is structural, not fluid. Panel order follows the job: day, trip length, route, status, best windows, conditions, chart, safety. Spacing is the `s1` to `s6` scale; tight inside groups, generous between sections.
+Desktop: map fills the left, a 27.5rem panel on the right that scrolls on its own. Below 62rem the planner becomes a four-tab phone app (see Mobile). Responsive behavior is structural, not fluid. Panel order follows the job: day, trip length, route, status, best windows, conditions, chart, safety. Spacing is the `s1` to `s6` scale; tight inside groups, generous between sections.
 
 ## Elevation & Depth
 
@@ -119,7 +119,7 @@ Flat. Edges are 1px borders, never stacked shadows. Interactive edges use `contr
 
 ## Shapes
 
-Slack-band strip and legend swatches 2px, controls and chips 4px, cards 6px. Squarer than a default UI kit on purpose: it reads as a chart label plate, not a pill. Control borders are 1.5px. Icons are Phosphor, regular weight, imported per icon from `src/components/icons.js`.
+Slack-band strip and legend swatches 2px, controls and chips 4px, cards 6px. Squarer than a default UI kit on purpose: it reads as a chart label plate, not a pill. Control borders are 1.5px. Icons are Phosphor, regular weight, imported per icon from `src/components/icons.js`. The fill weight marks exactly three states: the current bottom-nav tab, a favorite route, and live location tracking.
 
 ## Components
 
@@ -130,6 +130,40 @@ Slack-band strip and legend swatches 2px, controls and chips 4px, cards 6px. Squ
 - **Chart**: drawn in real pixels so labels stay readable; drag to scrub the time; "now" marker; high and low tide labels.
 - **Theme toggle**: cycles match system, light, dark; persisted.
 - **Map**: NOAA Nautical Chart is the default base layer (512px tiles, retried with back-off because the NOAA service intermittently returns an HTML error page). OpenStreetMap and optional ArcGIS layers are alternates. Inlets get a dashed magenta approximate danger ring.
+
+## Mobile
+
+Below 62rem (`MOBILE_QUERY` in `App.jsx`, the same breakpoint as the stacked layout in `styles.css`) the planner is a phone app: a navy header with the tab title, four tabs, and a bottom navigation bar. All four tabs read one shared state in `App.jsx`, so switching tabs never resets the route, day, trip or map. The map stays mounted while its tab is hidden. Phone rules live in `src/mobile.css`.
+
+| Tab | Holds |
+|---|---|
+| Plan | Route card, day, round trip, the selected launch window, every launch window |
+| Map | The chart at full available height, map tools, a collapsible route summary, drawing controls while drawing |
+| Tides | Predicted current, tide and wind with the time slider and chart, then the measured gauge |
+| More | Start or open the trip, save the trip summary, forecast sources and ages, refresh, map settings, safety |
+
+| Element | Phone specification |
+|---|---|
+| Tap targets | 44px minimum (`--tap`); map tools and the nav 48px (`--tap-l`) |
+| Bottom navigation | 64px (`--nav-h`) plus the home-bar inset; 52px on short landscape screens |
+| Page padding | 16px (`--m-pad`), 12px under 358px wide, never less than the safe-area inset |
+| Main trip times | 30px (`--t-trip`) narrow tabular digits; the On the Water countdown 44px |
+| Body text | 16px |
+| Secondary text | 14px |
+| Map | Fills the Map tab between header and nav; the summary below it starts collapsed |
+| Cards | 6px radius, 1px border, flat |
+| Theme | The same nautical tokens; light first for glare |
+| Icons | Phosphor, as above |
+| Viewport | `100dvh` shell, `env(safe-area-inset-*)` on every edge, `viewport-fit=cover` |
+
+- **The selected launch window is the headline.** Launch, Turn and Return in out green, slack amber and return blue (the slack band's own colors, each with its label), the band, then daylight and wind chips, then Start trip.
+- **On the Water** is a full-screen sheet: the next planned event with a countdown and a leg progress bar, the three trip times, then four tiles (predicted current, forecast wind, planned return, sunset). A measured gauge reading sits in a dashed box so it never reads as a prediction. While it is closed, a countdown bar sits above the nav on every tab.
+- **Route picker** is a full-screen sheet: search, a water segmented control (All, Tidal, Fresh), a county select, the county map on request, then Favorites, Recently viewed, Your route, and every route by county. Route names wrap; they are never cut short.
+- **Wind has three looks.** A speed, "Calm (forecast)", and "No wind forecast" in a dashed chip. Missing data never reads as calm.
+- **Saved data says so.** A forecast used without a connection shows a warn banner with its age and station ids. The offline pill appears in the header only when the device has no network.
+- **Map tools** are 48px squares down the right edge above the attribution: Layers (phone only; desktop keeps Leaflet's control), Fit route, My location, then Follow and Stop while tracking. Position is a blue dot (`focus`) with an accuracy ring, labeled as a reference, not navigation.
+- **Hover is for mice.** Phone-only hover styles sit behind `@media (hover: hover)` so a tap never leaves a tab looking held.
+- No gradients, glass, new animation or new UI framework.
 
 ## Do's and Don'ts
 

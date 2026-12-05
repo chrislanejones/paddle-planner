@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
+import { useGeolocation } from '../hooks/useGeolocation.js'
+import { Crosshair, GpsFix, NavigationArrow, Path, StackSimple, X } from './icons.js'
 import { INLETS } from '../lib/routes.js'
 import { bearing, fmtClock, offsetLine } from '../lib/planner.js'
 import { storage } from '../lib/storage.js'
@@ -20,6 +22,9 @@ const roundLatLng = ll => [+ll.lat.toFixed(5), +ll.lng.toFixed(5)]
 // thanks to the white casing. They mirror --out, --back, --slack and --hazard in tokens.css.
 const ROUTE = { out: '#0b7a3e', back: '#0a62a3', slack: '#b45f06', hazard: '#b3195f', casing: '#ffffff' }
 const INLET_RING_METERS = 700 // approximate: the danger zone is wider in an outgoing ebb
+// The position dot mirrors --focus: a blue that is not the dashed return-leg blue.
+const YOU = '#0a4fb4'
+const ROUTE_FIT = { padding: [48, 48], maxZoom: 15 }
 
 const arrowIcon = (deg, color, size = 18) => L.divIcon({
   className: 'arrow-icon', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
@@ -65,7 +70,8 @@ function buildBasemaps(key) {
 
 // Imperative Leaflet wrapped in effects. Each effect owns one layer group so
 // a change in one prop never rebuilds the rest of the map.
-export default function MapView({ route, visible = true, focus, window: trip, drawing, freehand, drawPoints, onDrawPoints, stationMarker, arcgisKey }) {
+// compact: phone layout. The base layers move from Leaflet's small corner control to a larger Layers button.
+export default function MapView({ route, visible = true, focus, window: trip, drawing, freehand, drawPoints, onDrawPoints, stationMarker, arcgisKey, compact = false, online = true }) {
   const containerRef = useRef(null)
   const mapRef = useRef(null)
   const layersRef = useRef({})
@@ -76,7 +82,24 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
   const tracker = useRef(createTileTracker()).current
   const [load, setLoad] = useState({ total: 0, done: 0, pending: 0, retrying: 0, failed: 0 })
   const [slow, setSlow] = useState(false)
+  const basesRef = useRef({})
+  const [base, setBase] = useState({ names: [], current: '' })
+  const [layersOpen, setLayersOpen] = useState(false)
+  // A fit asked for while the map is hidden on another tab waits here until the map has a real size again.
+  const pendingFitRef = useRef(null)
+  const [tracking, setTracking] = useState(false)
+  const [follow, setFollow] = useState(false)
+  const centeredRef = useRef(false)
+  const geo = useGeolocation(tracking)
   useEffect(() => { onDrawPointsRef.current = onDrawPoints; drawingRef.current = drawing })
+
+  const fit = (bounds, options) => {
+    const map = mapRef.current
+    const box = map.getContainer()
+    if (!box.clientWidth || !box.clientHeight) { pendingFitRef.current = [bounds, options]; return }
+    pendingFitRef.current = null
+    map.fitBounds(bounds, options)
+  }
 
   useEffect(() => {
     const map = L.map(containerRef.current).setView([29.85, -81.28], 11)
@@ -85,6 +108,7 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
       hazard: L.layerGroup().addTo(map),
       route: L.layerGroup().addTo(map),
       station: L.layerGroup().addTo(map),
+      location: L.layerGroup().addTo(map),
       draw: L.layerGroup().addTo(map),
     }
     INLETS.forEach(inlet => {
@@ -103,9 +127,20 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
       storage.set('pp_basemap', e.name)
       map.getContainer().dataset.base = e.name
     })
+    // Panning the map by hand means the paddler wants to look elsewhere, so the map stops following them.
+    map.on('dragstart', () => setFollow(false))
     // The panel beside the map settles after the first paint (fonts, scrollbar), so Leaflet can start with a stale size
-    // and leave part of the map blank. Telling it whenever the box changes keeps every tile in view.
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }))
+    // and leave part of the map blank. Telling it whenever the box changes keeps every tile in view. On a phone the map
+    // sits on a tab that is hidden (zero size) most of the time: skip those sizes so Leaflet keeps its last real one,
+    // and when the tab shows again, run any fit that was asked for while it was hidden.
+    const observer = new ResizeObserver(() => {
+      const box = containerRef.current
+      if (!box?.clientWidth || !box.clientHeight) return
+      const old = map.getSize()
+      map.invalidateSize({ pan: !(old.x && old.y) }) // first real size: keep the center, not the top-left corner
+      const pending = pendingFitRef.current
+      if (pending) { pendingFitRef.current = null; map.fitBounds(...pending) }
+    })
     observer.observe(containerRef.current)
     return () => { observer.disconnect(); map.remove(); mapRef.current = null; layersRef.current = {} }
   }, [])
@@ -131,14 +166,31 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
     const name = bases[saved] ? saved : DEFAULT_BASEMAP
     bases[name].addTo(map)
     map.getContainer().dataset.base = name
-    const control = L.control.layers(bases, null, { position: 'topright', collapsed: true }).addTo(map)
+    basesRef.current = bases
+    setBase({ names: Object.keys(bases), current: name })
+    const control = compact ? null : L.control.layers(bases, null, { position: 'topright', collapsed: true }).addTo(map)
+    const track = e => { if (e.layer && Object.values(bases).includes(e.layer)) setBase(b => ({ ...b, current: Object.keys(bases).find(k => bases[k] === e.layer) })) }
+    map.on('baselayerchange', track)
     return () => {
       cancelAnimationFrame(frame)
       tracker.clear()
-      map.removeControl(control)
+      map.off('baselayerchange', track)
+      if (control) map.removeControl(control)
       Object.values(bases).forEach(layer => map.removeLayer(layer))
     }
-  }, [arcgisKey, tracker])
+  }, [arcgisKey, tracker, compact])
+
+  const chooseBase = name => {
+    const map = mapRef.current
+    const bases = basesRef.current
+    if (!bases[name]) return
+    Object.values(bases).forEach(layer => { if (layer !== bases[name]) map.removeLayer(layer) })
+    bases[name].addTo(map)
+    storage.set('pp_basemap', name)
+    map.getContainer().dataset.base = name
+    setBase(b => ({ ...b, current: name }))
+    setLayersOpen(false)
+  }
 
   // Hold the bar back for a moment so a quick load never flashes it.
   const busy = load.pending > 0
@@ -162,8 +214,8 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
     if (focus && focus.key !== handledFocusRef.current) return // a region pick is moving the map instead
     const bounds = L.polyline(route.pts).getBounds()
     // A route the visitor just drew is already on screen: leave their zoom and position alone.
-    if (route.id === 'custom' && map.getBounds().contains(bounds)) return
-    map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14 })
+    if (route.id === 'custom' && map.getSize().x > 0 && map.getBounds().contains(bounds)) return
+    fit(bounds, { padding: [60, 60], maxZoom: 14 })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- focus is read only when the route changes
   }, [route, visible])
 
@@ -171,7 +223,7 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
   useEffect(() => {
     if (!focus?.key || focus.key === handledFocusRef.current) return
     handledFocusRef.current = focus.key
-    if (focus.pts.length > 1) mapRef.current.fitBounds(L.polyline(focus.pts).getBounds(), { padding: [30, 30], maxZoom: focus.maxZoom ?? 12 })
+    if (focus.pts.length > 1) fit(L.polyline(focus.pts).getBounds(), { padding: [30, 30], maxZoom: focus.maxZoom ?? 12 })
   }, [focus])
 
   useEffect(() => {
@@ -284,12 +336,83 @@ export default function MapView({ route, visible = true, focus, window: trip, dr
       .bindTooltip(tip).addTo(layer)
   }, [stationMarker])
 
+  // Your position: a dot with a ring as wide as the reported accuracy. The first fix centers the map; after that it
+  // only moves the map while Follow is on.
+  useEffect(() => {
+    const layer = layersRef.current.location
+    layer.clearLayers()
+    const p = geo.position
+    if (!p) return
+    L.circle([p.lat, p.lng], { radius: p.accuracy, color: YOU, weight: 1, fillColor: YOU, fillOpacity: 0.12, interactive: false }).addTo(layer)
+    L.circleMarker([p.lat, p.lng], { radius: 8, color: '#ffffff', weight: 3, fillColor: YOU, fillOpacity: 1 })
+      .bindTooltip('Your position. A reference, not navigation.').addTo(layer)
+    const map = mapRef.current
+    if (!centeredRef.current) {
+      centeredRef.current = true
+      map.setView([p.lat, p.lng], Math.max(map.getZoom(), 14))
+    } else if (follow) {
+      map.panTo([p.lat, p.lng])
+    }
+  }, [geo.position, follow])
+
+  const locate = () => {
+    if (!tracking) { centeredRef.current = false; setTracking(true); return }
+    const p = geo.position
+    if (p) mapRef.current.setView([p.lat, p.lng], Math.max(mapRef.current.getZoom(), 14))
+  }
+  const stopTracking = () => { setTracking(false); setFollow(false) }
+  const fitRoute = () => { if (visible && route.pts.length > 1) fit(L.polyline(route.pts).getBounds(), ROUTE_FIT) }
+
   const percent = load.total ? Math.round(100 * load.done / load.total) : 0
   const gaveUp = !busy && load.failed > 0
+  let locationNote = null
+  if (tracking) {
+    locationNote = geo.status === 'error' ? geo.error
+      : geo.position ? `Your position, within about ${Math.max(1, Math.round(geo.position.accuracy))} m. A reference only, not navigation.`
+        : geo.error || 'Finding your position…'
+  }
   return (
     <div className="map-wrap">
       <div id="map" ref={containerRef} role="application" aria-label="Map of the selected paddling route" />
-      {((busy && slow) || gaveUp) && (
+      <div className="map-tools">
+        {compact && base.names.length > 1 && (
+          <div className="map-layers">
+            <button type="button" className="map-tool" aria-expanded={layersOpen} aria-label="Map layers" title="Map layers" onClick={() => setLayersOpen(o => !o)}>
+              <StackSimple size={24} aria-hidden="true" />
+            </button>
+            {layersOpen && (
+              <fieldset className="map-layer-list">
+                <legend>Base map</legend>
+                {base.names.map(name => (
+                  <label key={name}><input type="radio" name="basemap" checked={base.current === name} onChange={() => chooseBase(name)} />{name}</label>
+                ))}
+              </fieldset>
+            )}
+          </div>
+        )}
+        <button type="button" className="map-tool" aria-label="Fit route" title="Fit route" onClick={fitRoute} disabled={!visible || route.pts.length < 2}>
+          <Path size={24} aria-hidden="true" />
+        </button>
+        <button type="button" className="map-tool" aria-pressed={tracking} aria-label={tracking ? 'Center on my location' : 'Show my location'} title="My location" onClick={locate}>
+          {tracking ? <GpsFix size={24} weight="fill" aria-hidden="true" /> : <Crosshair size={24} aria-hidden="true" />}
+        </button>
+        {tracking && (
+          <>
+            <button type="button" className="map-tool" aria-pressed={follow} aria-label="Follow my location" title="Follow" onClick={() => setFollow(f => !f)} disabled={!geo.position}>
+              <NavigationArrow size={24} weight={follow ? 'fill' : 'regular'} aria-hidden="true" />
+            </button>
+            <button type="button" className="map-tool" aria-label="Stop location tracking" title="Stop location" onClick={stopTracking}>
+              <X size={24} aria-hidden="true" />
+            </button>
+          </>
+        )}
+      </div>
+      {locationNote && <p className={`map-note${geo.status === 'error' ? ' error' : ''}`} role="status">{locationNote}</p>}
+      {!online ? (
+        <div className="map-load" role="status">
+          <div className="map-load-row"><span>Offline. Chart tiles need a connection, so parts of the map may stay blank. The route and your position still draw.</span></div>
+        </div>
+      ) : ((busy && slow) || gaveUp) && (
         <div className="map-load" role="status">
           <div className="map-load-row">
             <span>

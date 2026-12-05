@@ -58,7 +58,9 @@ a { text-underline-offset: .2em; }
 .map-bar { height: .375rem; margin-top: var(--s-2); overflow: hidden; background: var(--panel); border-radius: 999px; }
 .map-bar span { display: block; height: 100%; background: var(--select); border-radius: inherit; }
 @media (prefers-reduced-motion: no-preference) { .map-bar span { transition: width .2s ease-out; } }
-#panel { min-width: 0; padding: var(--s-4) var(--s-4) var(--s-6); background: var(--panel); }
+/* position: relative keeps the absolutely placed screen-reader text (.sr) inside the panel scroller; without it the
+   whole desktop page grew to the panel's full height and could scroll the header away. */
+#panel { position: relative; min-width: 0; padding: var(--s-4) var(--s-4) var(--s-6); background: var(--panel); }
 /* Phones and tablets: the map stays in view while the planner scrolls under it, so a change to the day, route or
    time shows on the map at once. Short landscape screens skip this: the map would leave no room for the planner. */
 @media (max-width: 61.99rem) and (min-height: 34rem) {

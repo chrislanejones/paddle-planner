@@ -6,6 +6,29 @@ const METADATA = 'https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/statio
 const predictionCache = new Map()
 const observedCache = new Map()
 
+// The last good predictions for each tide station and current station pair are kept in this browser, so a paddler
+// who loses signal at the ramp still has the week's predictions. They are shown with their age and station ids,
+// never passed off as fresh. Predictions are astronomical, so a day-old copy still describes the same tides.
+const SAVED_PREDICTIONS = 'pp_predictions_v1'
+const SAVED_LIMIT = 6
+const savedKey = (tideStation, station) => `${tideStation.id}|${station ? `${station.id}:${station.bin ?? ''}` : 'none'}`
+const readSaved = () => {
+  const all = storage.get(SAVED_PREDICTIONS)
+  return all && typeof all === 'object' && !Array.isArray(all) ? all : {}
+}
+function savePredictions(key, data) {
+  const all = { ...readSaved(), [key]: data }
+  const newest = Object.entries(all).sort((a, b) => (b[1].fetchedAt ?? 0) - (a[1].fetchedAt ?? 0)).slice(0, SAVED_LIMIT)
+  storage.set(SAVED_PREDICTIONS, Object.fromEntries(newest))
+}
+// A saved copy is only useful if its predictions still reach into the day being planned.
+export function savedPredictions(tideStation, station, from) {
+  const data = readSaved()[savedKey(tideStation, station)]
+  if (!data || !Array.isArray(data.events) || data.events.length < 2 || !Array.isArray(data.tides)) return null
+  if (data.events.at(-1).t < from) return null
+  return { ...data, fromCache: true }
+}
+
 export async function getJSON(url, signal, attempts = 2) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     signal?.throwIfAborted()
@@ -55,6 +78,18 @@ export async function loadPredictions({ tideStation, station, days, signal, refr
   const key = `${tideStation.id}|${station?.id}:${station?.bin}|${days[0]}`
   const cached = predictionCache.get(key)
   if (!refresh && cached && Date.now() - cached.at < HOUR) return cached.data
+  try {
+    return await fetchPredictions({ tideStation, station, days, signal, key })
+  } catch (error) {
+    signal?.throwIfAborted()
+    // No usable answer from NOAA: fall back to the last good copy for these stations, clearly marked as saved.
+    const saved = savedPredictions(tideStation, station, days[0])
+    if (saved) return { ...saved, offlineReason: error.message }
+    throw error
+  }
+}
+
+async function fetchPredictions({ tideStation, station, days, signal, key }) {
   const tideRequest = getJSON(predictionUrl('predictions', tideStation.id, days, { datum: 'MLLW', interval: 'hilo' }), signal)
   const currentRequest = async () => {
     if (!station) return null
@@ -88,26 +123,44 @@ export async function loadPredictions({ tideStation, station, days, signal, refr
   const data = {
     tides, events, approx, warnings,
     dirs: { flood: Number(predictions[0]?.meanFloodDir), ebb: Number(predictions[0]?.meanEbbDir) },
+    fetchedAt: Date.now(), fromCache: false,
+    sources: {
+      tide: { id: tideStation.id, name: tideStation.name },
+      current: station && !approx ? { id: station.id, name: station.name, bin: station.bin ?? null } : null,
+    },
   }
   // Retry transient partial failures on the next request instead of retaining them.
-  if (tides.length && (!station || !approx)) predictionCache.set(key, { at: Date.now(), data })
+  if (tides.length && (!station || !approx)) {
+    predictionCache.set(key, { at: Date.now(), data })
+    savePredictions(savedKey(tideStation, station), data)
+  }
   return data
 }
 
+// Returns { wind, at, fromCache }: the hourly periods and when they were retrieved. A saved forecast older than
+// two hours is only used when the NWS cannot be reached, and then it says so; one older than two days is dropped.
 export async function loadWind(mid, signal, refresh = false) {
   const key = `pp_wind_v2_${mid.lat.toFixed(2)},${mid.lng.toFixed(2)}`
   const cached = storage.get(key)
-  if (!refresh && cached && Date.now() - cached.t < 2 * HOUR && Array.isArray(cached.w)) return cached.w
-  const point = await getJSON(`https://api.weather.gov/points/${mid.lat.toFixed(4)},${mid.lng.toFixed(4)}`, signal)
-  if (!point.properties?.forecastHourly) throw new Error('No hourly forecast is available for this route.')
-  const forecast = await getJSON(point.properties.forecastHourly, signal)
-  const wind = (forecast.properties?.periods || []).map(p => ({
-    t: Date.parse(p.startTime), end: Date.parse(p.endTime),
-    mph: Math.max(...(p.windSpeed.match(/\d+/g) || [0]).map(Number)),
-    dir: p.windDirection, sky: p.shortForecast,
-  }))
-  storage.set(key, { t: Date.now(), w: wind })
-  return wind
+  const usable = cached && Array.isArray(cached.w) && Number.isFinite(cached.t)
+  if (!refresh && usable && Date.now() - cached.t < 2 * HOUR) return { wind: cached.w, at: cached.t, fromCache: false }
+  try {
+    const point = await getJSON(`https://api.weather.gov/points/${mid.lat.toFixed(4)},${mid.lng.toFixed(4)}`, signal)
+    if (!point.properties?.forecastHourly) throw new Error('No hourly forecast is available for this route.')
+    const forecast = await getJSON(point.properties.forecastHourly, signal)
+    const wind = (forecast.properties?.periods || []).map(p => ({
+      t: Date.parse(p.startTime), end: Date.parse(p.endTime),
+      mph: Math.max(...(String(p.windSpeed).match(/\d+/g) || [0]).map(Number)),
+      dir: p.windDirection, sky: p.shortForecast,
+    }))
+    const at = Date.now()
+    storage.set(key, { t: at, w: wind })
+    return { wind, at, fromCache: false }
+  } catch (error) {
+    signal?.throwIfAborted()
+    if (usable && Date.now() - cached.t < 2 * DAY) return { wind: cached.w, at: cached.t, fromCache: true }
+    throw error
+  }
 }
 
 // Live water level at a gauge for the last three hours, in feet above MLLW, the same datum as the predictions.
