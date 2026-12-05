@@ -211,7 +211,7 @@ export default function App() {
           <Waves size={28} aria-hidden="true" />
           <div>
             <h1>Paddle Tide &amp; Current Planner</h1>
-            <p>Northeast Florida · NOAA predictions · Eastern time</p>
+            <p>First Coast, Florida and Georgia · NOAA predictions · Eastern time</p>
           </div>
         </div>
         <ThemeToggle />

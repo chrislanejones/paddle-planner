@@ -1,9 +1,18 @@
 import { SHAPES } from './countyShapes.js'
 
-// The seven First Coast counties, north to south along the coast. Each is split into sections, one dot on the
-// county map. A section with a place name uses it; where a county has no obvious place, a compass name stands in.
+// The First Coast counties, north to south along the coast: Camden County, Georgia, then seven in Florida.
+// Each is split into sections, one dot on the county map. A section with a place name uses it; where a county has no obvious place, a compass name stands in.
 // A route belongs to the section whose dot is closest to its launch point, so the dots divide the county.
 export const COUNTIES = [
+  { name: 'Camden', sections: [
+    { name: 'St. Marys',         lat: 30.74, lng: -81.56 },
+    { name: 'Crooked River',     lat: 30.85, lng: -81.56 },
+    { name: 'Cumberland Island', lat: 30.85, lng: -81.45 },
+    { name: 'Kingsland',         lat: 30.80, lng: -81.70 },
+    { name: 'Woodbine',          lat: 30.96, lng: -81.72 },
+    { name: 'North Camden',      lat: 31.05, lng: -81.68 },
+    { name: 'West Camden',       lat: 30.93, lng: -81.88 },
+  ] },
   { name: 'Nassau', sections: [
     { name: 'Amelia Island',   lat: 30.63, lng: -81.45 },
     { name: 'Yulee',           lat: 30.63, lng: -81.58 },

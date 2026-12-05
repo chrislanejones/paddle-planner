@@ -7,6 +7,7 @@ export const INLETS = [
   {name:'Fort George Inlet',   lat:30.4198, lng:-81.4187},
   {name:'Nassau Sound',        lat:30.5130, lng:-81.4480},
   {name:'St. Marys Entrance',  lat:30.7075, lng:-81.3950},
+  {name:'St. Andrew Sound',    lat:30.9850, lng:-81.4000},
 ];
 // NOAA stations that report live 6-minute water levels. None sit near St. Augustine or Palm Coast.
 // `range` is how far away a reading still says something useful: a coastal gauge follows the ocean tide for
@@ -17,6 +18,7 @@ export const GAUGES = [
   {id:'8720219', name:'Dames Point',                lat:30.3867, lng:-81.5583, range:30},
   {id:'8720226', name:'Jacksonville, Southbank Riverwalk', lat:30.3200, lng:-81.6583, range:30},
   {id:'8720357', name:'Buckman Bridge, I-295',      lat:30.1924, lng:-81.6889, range:30},
+  {id:'8679598', name:'Kings Bay, MSF Pier',        lat:30.7781, lng:-81.4914, range:25},
 ];
 export const TIDE_STATIONS = [
   {id:'8720576', name:'St. Augustine, city dock', lat:29.8917, lng:-81.3100},
@@ -42,6 +44,14 @@ export const TIDE_STATIONS = [
   {id:'8720051', name:'Lofton, Lanceford Creek',  lat:30.6433, lng:-81.5233},
   {id:'8720023', name:'Chester, Bells River',     lat:30.6833, lng:-81.5333},
   {id:'8679964', name:'St. Marys',                lat:30.7200, lng:-81.5483},
+  // Camden County, Georgia.
+  {id:'8720004', name:'Crandall, St. Marys River', lat:30.7217, lng:-81.6217},
+  {id:'8679758', name:'Seacamp Dock, Cumberland Island', lat:30.7633, lng:-81.4717},
+  {id:'8679511', name:'Kings Bay, Navy Base',     lat:30.7967, lng:-81.5150},
+  {id:'8679242', name:'Crooked River, Cumberland Dividings', lat:30.8433, lng:-81.4867},
+  {id:'8679083', name:'Harrietts Bluff, Crooked River', lat:30.8700, lng:-81.5850},
+  {id:'8678466', name:'Ceylon, Satilla River',    lat:30.9633, lng:-81.6550},
+  {id:'8678322', name:'Bailey Cut, Satilla River', lat:30.9850, lng:-81.5917},
 ];
 // Approximate lines — use "Draw my own route" for precise paths.
 const BASE = [
@@ -107,6 +117,18 @@ const BASE = [
    pts:[[30.63239,-81.52519],[30.63319,-81.52519],[30.63426,-81.52426],[30.63439,-81.52349],[30.63412,-81.52225],[30.63492,-81.52133],[30.64117,-81.52133],[30.64184,-81.52055],[30.64250,-81.52055],[30.64343,-81.51947],[30.64436,-81.51947],[30.64503,-81.51901],[30.64609,-81.51901],[30.64729,-81.51963],[30.64955,-81.51963],[30.65195,-81.52241],[30.65261,-81.52256],[30.65567,-81.52256],[30.65713,-81.52102],[30.66152,-81.52133],[30.66259,-81.52225],[30.66365,-81.52210]]},
   {id:'stmarys', county:'Nassau', inlet:'St. Marys Entrance', name:'St. Marys River, west of St. Marys',
    pts:[[30.71603,-81.58315],[30.71563,-81.58268],[30.71563,-81.58005],[30.71457,-81.57511],[30.71457,-81.57264],[30.71537,-81.57063],[30.71802,-81.56800],[30.71802,-81.56213],[30.71842,-81.56166],[30.71909,-81.56182],[30.71776,-81.56166],[30.71590,-81.56290],[30.71350,-81.56290],[30.71204,-81.56105],[30.71204,-81.55950],[30.71377,-81.55564],[30.71816,-81.55038],[30.71829,-81.54945],[30.71962,-81.54791],[30.71988,-81.54791]]},
+  // Camden County, Georgia. Each line follows the USGS National Hydrography Dataset centerline, then was checked by
+  // sampling the NOAA chart every 40 m: every sample reads as water. Starts are on the water beside the named ramp.
+  {id:'camden-crooked', best:true, county:'Camden', inlet:'St. Marys Entrance', name:'Crooked River State Park, downstream toward the Intracoastal', note:'Turn back before the Intracoastal. Kings Bay Naval Base to the south is a restricted area.',
+   pts:[[30.84682,-81.55802],[30.84727,-81.55607],[30.84947,-81.55099],[30.85091,-81.54547],[30.85191,-81.53998],[30.85289,-81.53593],[30.85425,-81.53242],[30.85443,-81.53129],[30.85412,-81.53006],[30.85342,-81.52871],[30.85094,-81.52551]]},
+  {id:'camden-crooked-up', county:'Camden', inlet:'St. Marys Entrance', name:'Crooked River State Park, upstream toward Harrietts Bluff', note:'Mud flats on the inside of the bends dry at low tide.',
+   pts:[[30.84682,-81.55802],[30.84716,-81.55928],[30.84875,-81.56162],[30.85083,-81.56315],[30.85561,-81.56538],[30.85716,-81.56461],[30.85901,-81.56366],[30.86109,-81.56326],[30.86271,-81.56177],[30.86491,-81.55948],[30.86676,-81.55786],[30.86942,-81.55794],[30.87093,-81.55907]]},
+  {id:'camden-stmarys', county:'Camden', inlet:'St. Marys Entrance', name:'St. Marys waterfront, down the St. Marys River', note:'Ferries and shrimp boats use this channel. Stay near the edge.',
+   pts:[[30.71831,-81.54915],[30.71821,-81.54829],[30.71764,-81.54675],[30.71737,-81.54644],[30.71598,-81.54566],[30.71276,-81.54433],[30.71128,-81.54316],[30.70976,-81.54088],[30.70904,-81.53905],[30.70893,-81.53692],[30.70910,-81.53598],[30.70944,-81.53524],[30.71045,-81.53418],[30.71126,-81.53373],[30.71319,-81.53366],[30.71918,-81.53472],[30.72290,-81.53372],[30.72343,-81.53332],[30.72407,-81.53236],[30.72436,-81.53141],[30.72406,-81.52860],[30.72286,-81.52341]]},
+  {id:'camden-north', county:'Camden', inlet:'St. Marys Entrance', name:'St. Marys waterfront to the North River marshes', note:'Boat traffic on the St. Marys River. The North River is quieter.',
+   pts:[[30.71831,-81.54915],[30.71821,-81.54829],[30.71764,-81.54675],[30.71737,-81.54644],[30.71598,-81.54566],[30.71312,-81.54452],[30.71193,-81.54374],[30.71128,-81.54316],[30.70976,-81.54088],[30.70904,-81.53905],[30.70889,-81.53766],[30.70910,-81.53598],[30.70944,-81.53524],[30.71060,-81.53407],[30.71165,-81.53365],[30.71334,-81.53368],[30.71918,-81.53472],[30.72290,-81.53372],[30.72359,-81.53315],[30.72407,-81.53236],[30.72436,-81.53141],[30.72655,-81.53158],[30.72766,-81.53102],[30.72827,-81.53031],[30.72913,-81.52852],[30.72966,-81.52487],[30.73037,-81.52324],[30.73144,-81.52257],[30.73279,-81.52267],[30.73390,-81.52414],[30.73396,-81.52505]]},
+  {id:'camden-satilla', county:'Camden', inlet:'St. Andrew Sound', name:'Satilla River, Woodbine waterfront downstream', note:'Wide river with a strong tide. Wind against current builds chop.',
+   pts:[[30.97356,-81.72067],[30.97301,-81.71930],[30.97293,-81.71802],[30.97473,-81.71217],[30.97537,-81.70887],[30.97508,-81.70349],[30.97460,-81.70158],[30.97380,-81.70072],[30.97021,-81.69950],[30.96650,-81.69734],[30.96561,-81.69661],[30.96492,-81.69574],[30.96394,-81.69399],[30.96207,-81.68906],[30.96097,-81.68747],[30.95978,-81.68626]]},
 ];
 
 export const PRESETS = [...BASE, ...MORE]

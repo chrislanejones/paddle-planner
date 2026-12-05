@@ -46,3 +46,11 @@
   Baker). They are filed under the county the launch point is in.
 - The USGS flowline service (`hydro.nationalmap.gov`) was slow and sometimes timed out. The route builder script lives only
   in /tmp (`nhd.py`, `build_routes.py`). Worth moving to `scripts/` if more routes get added.
+- Camden County, Georgia: five routes, all on the St. Marys, North, Crooked and Satilla rivers. Gaps: Cumberland Island
+  (an open crossing of Cumberland Sound past the Kings Bay submarine channel), the upper North River and the Satilla at
+  Burnt Fort (both off the NOAA chart, so they could not be checked), White Oak Creek, the Little Satilla. Launch points
+  are on the water beside the named ramp, not surveyed ramp coordinates.
+- Camden's picker outline comes from the Census, the Florida ones from the Wikimedia SVG, so the Camden/Nassau line
+  along the St. Marys River does not match to the pixel.
+- The NOAA chart WMS draws pixels square in degrees whatever box is asked for. A chart check must request an image
+  whose width and height match the box in degrees, or the overlay drifts by up to a channel width.

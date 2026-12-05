@@ -59,6 +59,20 @@ a { text-underline-offset: .2em; }
 .map-bar span { display: block; height: 100%; background: var(--select); border-radius: inherit; }
 @media (prefers-reduced-motion: no-preference) { .map-bar span { transition: width .2s ease-out; } }
 #panel { min-width: 0; padding: var(--s-4) var(--s-4) var(--s-6); background: var(--panel); }
+/* Phones and tablets: the map stays in view while the planner scrolls under it, so a change to the day, route or
+   time shows on the map at once. Short landscape screens skip this: the map would leave no room for the planner. */
+@media (max-width: 61.99rem) and (min-height: 34rem) {
+  .map-wrap { position: sticky; top: 0; z-index: 500; height: clamp(14rem, 36dvh, 22rem); box-shadow: 0 1px 0 var(--line); }
+}
+/* Notched phones: keep content clear of the notch, the rounded corners and the home bar. */
+.app-header { padding-top: max(var(--s-3), env(safe-area-inset-top)); padding-left: max(var(--s-4), env(safe-area-inset-left)); padding-right: max(var(--s-4), env(safe-area-inset-right)); }
+#panel { padding-left: max(var(--s-4), env(safe-area-inset-left)); padding-right: max(var(--s-4), env(safe-area-inset-right)); padding-bottom: max(var(--s-6), env(safe-area-inset-bottom)); }
+/* Fingers need bigger map buttons than a mouse does. */
+@media (pointer: coarse) {
+  #map .leaflet-bar a { width: var(--tap); height: var(--tap); line-height: var(--tap); font-size: 1.5rem; }
+  #map .leaflet-control-layers-toggle { width: var(--tap); height: var(--tap); }
+  .map-load button, .status button { min-height: var(--tap); }
+}
 @media (min-width: 62rem) {
   #root { height: 100dvh; }
   .wrap { grid-template-columns: minmax(0, 1fr) 27.5rem; }
@@ -319,5 +333,5 @@ h1, h2 { text-wrap: balance; }
 .geo-sec:disabled .geo-sec-n { border: 2px dashed var(--control); }
 .geo-sec:disabled .geo-sec-name { text-decoration: line-through; }
 /* Back sits on the map, top left, one level up each time */
-.geo-back-map { position: absolute; left: var(--s-2); top: var(--s-2); min-height: 2.25rem; padding: 0 var(--s-3); font-size: var(--t-sm); white-space: nowrap; background: var(--card); }
+.geo-back-map { position: absolute; left: var(--s-2); top: var(--s-2); min-height: var(--tap); padding: 0 var(--s-3); font-size: var(--t-sm); white-space: nowrap; background: var(--card); }
 @media (prefers-reduced-motion: reduce) { .geo-neighbor, .geo-county path { transition: none; } }
