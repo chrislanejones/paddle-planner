@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import MapView from './components/MapView.jsx'
 import Chart from './components/Chart.jsx'
+import SegmentHeatmap from './components/SegmentHeatmap.jsx'
 import Readout from './components/Readout.jsx'
 import Windows from './components/Windows.jsx'
 import LastHour from './components/LastHour.jsx'
@@ -307,6 +308,11 @@ export default function App() {
               <li><i className="sw sw-slack" />Turn at slack water</li>
               <li><i className="sw sw-night" />Night</li>
             </ul>
+            {!approx && (<>
+            <h2>Current along the route</h2>
+            <SegmentHeatmap route={route} events={events} dirs={forecast.data?.dirs} day={day} nextDay={nextDay}
+              window={trip} minutes={minutes} max={maxMinutes} onMinutes={setManualMinutes} />
+            </>)}
             </>)}
             </>
           )}
